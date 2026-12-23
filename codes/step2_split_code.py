@@ -2,6 +2,8 @@
 import json
 import hashlib
 import argparse
+import os
+import tempfile
 from pathlib import Path
 
 INPUT_PATH = 'data/parsed_info/civil_code_structure.jsonl'
@@ -108,10 +110,37 @@ def report_token_lengths(chunks, model_path):
         print(f"  {chunk['article']}：{count} tokens（原文件第 {chunk['source_line']} 行）")
 
 
+def save_chunks(chunks, articles, output_path):
+    """检查基线片段后写入 JSONL，成功后替换输出文件。"""
+    if len(chunks) != len(articles):
+        raise ValueError('片段数量与法条数量不一致')
+    if len({chunk['chunk_id'] for chunk in chunks}) != len(chunks):
+        raise ValueError('片段 ID 重复')
+    for chunk, article in zip(chunks, articles):
+        if chunk['text'] != article['text'] or chunk['article'] != article['article']:
+            raise ValueError(f"片段与原法条不一致：{article['article']}")
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=output_path.parent,
+                                         delete=False, suffix='.tmp') as output:
+            temporary_path = Path(output.name)
+            for chunk in chunks:
+                output.write(json.dumps(chunk, ensure_ascii=False) + '\n')
+        os.replace(temporary_path, output_path)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+    print(f'已保存 {len(chunks)} 个基线片段：{output_path}')
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='检查民法典片段长度')
     parser.add_argument('--tokenizer', help='本地 BGE-M3 tokenizer 目录；提供后统计实际 token 数')
+    parser.add_argument('--output', default='data/chunks/civil_code_baseline.jsonl', help='基线片段输出路径')
     args = parser.parse_args()
     if args.tokenizer:
         report_token_lengths(chunks, args.tokenizer)
+    save_chunks(chunks, articles, args.output)
 
