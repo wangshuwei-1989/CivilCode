@@ -1,6 +1,7 @@
 """加载并检查第一步生成的法律文本结构数据。"""
 import json
 import hashlib
+import argparse
 from pathlib import Path
 
 INPUT_PATH = 'data/parsed_info/civil_code_structure.jsonl'
@@ -81,4 +82,36 @@ def build_baseline_chunks(articles: list[dict]) -> list[dict]:
 
 chunks = build_baseline_chunks(articles)
 print(f'已生成 {len(chunks)} 个基线片段')
+
+# 字符长度只用于初步观察；模型实际输入限制应使用对应 tokenizer 检查。
+lengths = sorted(len(chunk['text']) for chunk in chunks)
+print(f'字符数：最短 {lengths[0]}，中位数 {lengths[(len(lengths) - 1) // 2]}，'
+      f'最长 {lengths[-1]}')
+print('最长的 5 条法条：')
+for chunk in sorted(chunks, key=lambda item: len(item['text']), reverse=True)[:5]:
+    print(f"  {chunk['article']}：{len(chunk['text'])} 字符（原文件第 {chunk['source_line']} 行）")
+
+
+def report_token_lengths(chunks, model_path):
+    try:
+        from transformers import AutoTokenizer
+    except ImportError as exc:
+        raise SystemExit('缺少 transformers，请先安装：pip install transformers') from exc
+    # 只读取本地模型，避免运行脚本时意外下载。
+    tokenizer = AutoTokenizer.from_pretrained(model_path, local_files_only=True)
+    counts = [(chunk, len(tokenizer.encode(chunk['text'], add_special_tokens=True, truncation=False)))
+              for chunk in chunks]
+    ordered = sorted(count for _, count in counts)
+    print(f'token 数：最短 {ordered[0]}，中位数 {ordered[(len(ordered) - 1) // 2]}，最长 {ordered[-1]}')
+    print('token 数最多的 5 条法条：')
+    for chunk, count in sorted(counts, key=lambda item: item[1], reverse=True)[:5]:
+        print(f"  {chunk['article']}：{count} tokens（原文件第 {chunk['source_line']} 行）")
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description='检查民法典片段长度')
+    parser.add_argument('--tokenizer', help='本地 BGE-M3 tokenizer 目录；提供后统计实际 token 数')
+    args = parser.parse_args()
+    if args.tokenizer:
+        report_token_lengths(chunks, args.tokenizer)
 
