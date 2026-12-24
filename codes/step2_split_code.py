@@ -137,7 +137,7 @@ def save_chunks(chunks, articles, output_path):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='检查民法典片段长度')
-    parser.add_argument('--tokenizer', default='data/chunks/civil_code_baseline.jsonl', help='本地 BGE-M3 tokenizer 目录；提供后统计实际 token 数')
+    parser.add_argument('--tokenizer', default='/root/autodl-tmp/models/bge-m3', help='本地 BGE-M3 tokenizer 目录；提供后统计实际 token 数')
     parser.add_argument('--output', default='data/chunks/civil_code_baseline.jsonl', help='基线片段输出路径')
     args = parser.parse_args()
     if args.tokenizer:
