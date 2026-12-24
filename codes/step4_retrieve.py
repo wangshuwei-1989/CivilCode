@@ -236,6 +236,8 @@ else:
         print(f"片段：{chunk['chunk_index'] + 1}/{chunk['chunk_count']}，原文件起始行：{chunk['source_line']}")
         print(f"原文：{chunk['text']}")
 
+
+
 # 加载本地重排序模型，对 RRF 的候选重新排序。
 if fused_results:
     try:
